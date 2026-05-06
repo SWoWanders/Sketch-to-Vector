@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sketch to Vector Prototype</title>
+<style>
+  body { font-family: Arial; padding: 20px; background:#111; color:#eee; }
+  canvas { border:1px solid #444; margin-top:10px; }
+  button, input { margin-top:10px; }
+</style>
+</head>
+<body>
+<h2>Sketch → Vector Prototype</h2>
+<input type="file" id="upload">
+<br>
+<label>Threshold: <span id="thVal">128</span></label>
+<br>
+<input type="range" id="threshold" min="0" max="255" value="128">
+<br>
+<button id="vectorize">Vectorize</button>
+<button id="download">Download SVG</button>
+<br>
+<canvas id="canvas" width="500" height="500"></canvas><script>
+const upload = document.getElementById('upload');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const thresholdInput = document.getElementById('threshold');
+const thVal = document.getElementById('thVal');
+let imgData = null;
+let svgData = "";
+
+thresholdInput.oninput = () => {
+  thVal.textContent = thresholdInput.value;
+  if(imgData) applyThreshold();
+};
+
+upload.onchange = e => {
+  const file = e.target.files[0];
+  const img = new Image();
+  img.onload = () => {
+    canvas.width = img.width;
+    canvas.height = img.height;
+    ctx.drawImage(img,0,0);
+    imgData = ctx.getImageData(0,0,canvas.width,canvas.height);
+    applyThreshold();
+  };
+  img.src = URL.createObjectURL(file);
+};
+
+function applyThreshold() {
+  let data = new Uint8ClampedArray(imgData.data);
+  let t = thresholdInput.value;
+  for(let i=0;i<data.length;i+=4){
+    let avg = (data[i]+data[i+1]+data[i+2])/3;
+    let val = avg > t ? 255 : 0;
+    data[i]=data[i+1]=data[i+2]=val;
+  }
+  ctx.putImageData(new ImageData(data, canvas.width, canvas.height),0,0);
+}
+
+function generateSVG() {
+  const img = ctx.getImageData(0,0,canvas.width,canvas.height);
+  const data = img.data;
+  let paths = [];
+
+  for(let y=0;y<canvas.height;y+=2){
+    let path = "";
+    let drawing = false;
+
+    for(let x=0;x<canvas.width;x++){
+      let i = (y*canvas.width + x)*4;
+      if(data[i]===0){
+        if(!drawing){
+          path += `M${x},${y} `;
+          drawing = true;
+        }
+      } else {
+        if(drawing){
+          path += `L${x},${y} `;
+          drawing = false;
+        }
+      }
+    }
+
+    if(path) paths.push(`<path d="${path}" stroke="black" fill="none"/>`);
+  }
+
+  svgData = `<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${canvas.width}\" height=\"${canvas.height}\">${paths.join("")}</svg>`;
+}
+
+document.getElementById('vectorize').onclick = () => {
+  generateSVG();
+  alert('Vectorization complete');
+};
+
+document.getElementById('download').onclick = () => {
+  if(!svgData) return alert('Vectorize first');
+  const blob = new Blob([
