@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.swowanders.sketchtovector",
+  "appName": "Sketch to Vector",
+  "webDir": "www",
+  "backgroundColor": "#111111",
+  "android": {
+    "allowMixedContent": false
+  }
+}
